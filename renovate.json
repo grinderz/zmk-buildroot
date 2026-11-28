@@ -1,31 +1,65 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["config:recommended"],
+  "description": [
+    "Renovate on GitHub moves each keyboard config submodule to the head of its branch and updates workflow actions, pre-commit hooks and the pre-commit version of the Makefile."
+  ],
+  "extends": [
+    "config:recommended",
+    ":semanticCommitTypeAll(chore)"
+  ],
   "timezone": "Europe/Istanbul",
-  "schedule": ["before 9am on saturday"],
-  "dependencyDashboard": true,
-  "semanticCommits": "enabled",
-  "semanticCommitType": "chore",
-  "semanticCommitScope": "deps",
-  "labels": ["deps"],
+  "schedule": [
+    "every weekend"
+  ],
   "prConcurrentLimit": 5,
-  "enabledManagers": ["github-actions", "git-submodules", "pre-commit"],
-  "git-submodules": {
-    "enabled": true
-  },
+  "semanticCommits": "enabled",
+  "baseBranchPatterns": [
+    "main"
+  ],
+  "enabledManagers": [
+    "github-actions",
+    "git-submodules",
+    "pre-commit",
+    "custom.regex"
+  ],
   "pre-commit": {
     "enabled": true
   },
+  "git-submodules": {
+    "enabled": true
+  },
+  "branchPrefix": "renovate/",
+  "labels": [
+    "dependencies"
+  ],
   "packageRules": [
     {
-      "description": "Each keyboard config tracks its branch (.gitmodules); one PR per submodule, the build matrix on the PR is the test",
-      "matchManagers": ["git-submodules"],
-      "semanticCommitScope": "{{depName}}"
+      "description": "pre-commit hooks in their own PR",
+      "matchManagers": [
+        "pre-commit"
+      ],
+      "groupName": "pre-commit hooks"
     },
     {
-      "description": "Tooling pins (pre-commit hooks) in their own PR",
-      "matchManagers": ["pre-commit"],
-      "groupName": "pre-commit hooks"
+      "description": "Each keyboard config tracks its branch (.gitmodules); one PR per submodule, the build matrix on the PR is the test",
+      "matchManagers": [
+        "git-submodules"
+      ],
+      "semanticCommitScope": "{{depName}}"
+    }
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "pre-commit, run through uvx at the version of the Makefile",
+      "managerFilePatterns": [
+        "/^Makefile$/"
+      ],
+      "matchStrings": [
+        "PRE_COMMIT_VERSION \\?= (?<currentValue>\\S+)"
+      ],
+      "depNameTemplate": "pre-commit",
+      "datasourceTemplate": "pypi"
     }
   ]
 }
