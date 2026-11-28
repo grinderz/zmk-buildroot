@@ -37,7 +37,7 @@ jobs:
         run: make ${{ matrix.keyboard }} DOCKER=0 ZMK_REV="${{ inputs.zmk_rev }}" PRISTINE=1
 
       - name: Upload firmware
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: firmware-${{ matrix.keyboard }}
           path: firmware/*
