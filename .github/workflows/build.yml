@@ -28,7 +28,7 @@ jobs:
         run: git config --global --add safe.directory '*'
 
       - name: Cache west workspace
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: build
           key: west-${{ matrix.keyboard }}-${{ inputs.zmk_rev || 'pinned' }}-${{ hashFiles(format('{0}/config/west.yml', matrix.keyboard)) }}
