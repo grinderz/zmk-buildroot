@@ -53,7 +53,41 @@ def check(keyboard, expected):
         )
 
 
-def check_hardware(keyboard, count):
+def check_mriya_boards(root, entries):
+    # Zephyr 4 discovers boards by name in board.yml, regardless of folder name.
+    names = set()
+    for path in (root / "hwmv2/boards").rglob("board.yml"):
+        try:
+            data = yaml.safe_load(path.read_bytes())
+        except (OSError, yaml.YAMLError) as error:
+            raise SystemExit(f"Invalid {path}: {error}") from error
+        if not isinstance(data, dict) or ("board" in data) == ("boards" in data):
+            raise SystemExit(f"{path}: expected either board or boards")
+        boards = data.get("boards", [data.get("board")])
+        if not isinstance(boards, list) or not all(isinstance(b, dict) for b in boards):
+            raise SystemExit(f"{path}: invalid board definitions")
+        names.update(b["name"] for b in boards if isinstance(b.get("name"), str))
+
+    for board in sorted({entry["board"] for entry in entries}):
+        pattern = f"boards/*/*/{board}_defconfig"
+        if not any(path.is_file() for path in root.glob(pattern)):
+            raise SystemExit(f"{root.name} (pinned): missing {pattern}")
+        if board not in names:
+            raise SystemExit(f"{root.name} (main): missing {board} in hwmv2/boards/**/board.yml")
+
+
+def check_shields(root, entries):
+    # ZMK supplies settings_reset. Local shields need both files side by side.
+    shields = {entry["shield"] for entry in entries if "shield" in entry}
+    for shield in sorted(shields - {"settings_reset"}):
+        if not any(
+            marker.is_file() and (marker.parent / f"{shield}.overlay").is_file()
+            for marker in root.glob("boards/shields/*/**/Kconfig.shield")
+        ):
+            raise SystemExit(f"{root.name}: expected {shield}.overlay next to Kconfig.shield")
+
+
+def check_hardware(keyboard, entries):
     root = Path(keyboard).resolve()
     module_path = root / "zephyr/module.yml"
     if not module_path.is_file():
@@ -67,6 +101,11 @@ def check_hardware(keyboard, count):
     if (root / "config/boards").exists():
         raise SystemExit(f"{keyboard}: move board definitions into the module")
 
+    is_mriya = keyboard.startswith("mriya46-")
+    if is_mriya:
+        check_mriya_boards(root, entries)
+    check_shields(root, entries)
+
     # Inspect the actual west command. The matrix recorder replaces zmk_build.
     for revision in ("", "main"):
         plan = subprocess.check_output(
@@ -77,10 +116,10 @@ def check_hardware(keyboard, count):
             text=True,
         )
         expected = f"-DZMK_EXTRA_MODULES={root}"
-        if revision == "main" and (root / "hwmv2").is_dir():
+        if revision == "main" and is_mriya:
             expected = f"-DBOARD_ROOT={root}/hwmv2"
         args = re.findall(r"-D(?:ZMK_EXTRA_MODULES|BOARD_ROOT)=\S+", plan)
-        if args != [expected] * count:
+        if args != [expected] * len(entries):
             raise SystemExit(f"{keyboard} ({revision or 'pinned'}): expected {expected}, got {args}")
 
 
@@ -96,6 +135,6 @@ for keyboard in keyboards:
         (keyboard, *(entry.get(key, "") for key in FIELDS)) for entry in entries
     )
     check(keyboard, expected)
-    check_hardware(keyboard, len(entries))
+    check_hardware(keyboard, entries)
     all_targets.update(expected)
 check("all", all_targets)

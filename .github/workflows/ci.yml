@@ -32,6 +32,9 @@ jobs:
       - name: Check keyboard matrices, revision handling and build image
         run: uv run --with pyyaml make test
 
+      - name: Validate the local editor configuration
+        run: docker compose config --quiet
+
       - name: Install ShellCheck
         working-directory: ${{ runner.temp }}
         run: |

@@ -18,6 +18,7 @@
     "main"
   ],
   "enabledManagers": [
+    "docker-compose",
     "github-actions",
     "git-submodules",
     "pre-commit",

@@ -278,6 +278,21 @@ flash-mriya46-choc-left-studio: ## Flash the Mriya46 Choc left half with ZMK Stu
 	$(call uf2_flash,mriya46_choc_left_studio,$(MRIYA_LABELS))
 
 
+##@ Keymap Editor
+
+
+.PHONY: editor editor.down
+editor: ## Start the local Keymap Editor and print one URL per keyboard
+	docker compose up --wait --wait-timeout 90 editor
+	@address=$$(docker compose port editor 8080) || exit 1; \
+	for keyboard in $(SUBMODULES); do \
+		printf 'http://%s.localhost:%s/\n' "$$keyboard" "$${address##*:}"; \
+	done
+
+editor.down: ## Stop the editor and keep the downloaded web app
+	docker compose down
+
+
 ##@ Publish
 
 
