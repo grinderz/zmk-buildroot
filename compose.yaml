@@ -1,0 +1,39 @@
+x-nginx: &nginx
+  image: nginx:1.30.9-alpine
+  read_only: true
+  cap_drop: [ALL]
+  security_opt:
+    - no-new-privileges:true
+
+services:
+  # Only this short-lived installer can write to the root-owned cache.
+  editor-cache:
+    <<: *nginx
+    entrypoint: ["/bin/sh", "/etc/nginx/editor.sh"]
+    volumes:
+      - ./scripts/editor.sh:/etc/nginx/editor.sh:ro
+      - editor-assets:/srv/editor
+
+  editor:
+    <<: *nginx
+    user: nginx
+    entrypoint: ["nginx", "-g", "daemon off;"]
+    depends_on:
+      editor-cache:
+        condition: service_completed_successfully
+    tmpfs:
+      - /var/cache/nginx:mode=1777,noexec,nosuid,nodev
+    ports:
+      - "127.0.0.1:${EDITOR_PORT:-8765}:8080"
+    volumes:
+      - ./editor.conf:/etc/nginx/nginx.conf:ro
+      - editor-assets:/srv/editor:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 3s
+      timeout: 2s
+      retries: 3
+      start_period: 60s
+
+volumes:
+  editor-assets:

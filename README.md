@@ -60,6 +60,48 @@ definitions live under `boards/` at the submodule root. Mriya uses
 `config/` so it also applies to the `settings_reset` build.
 `build.yaml` describes the targets built by the submodule's own workflow.
 
+### Local Keymap Editor
+
+Start Docker, then run `make editor` from the parent repository. Open the
+address for your keyboard in Chromium or Chrome. Each address keeps its
+own file permissions and recent files. This matters because both Mriyas
+use the same filename. The address does not restrict which file you pick.
+
+| Default address | Import Keymaps | Custom metadata |
+|---|---|---|
+| [Mriya46 MX](http://mriya46-mx.localhost:8765/) | `mriya46-mx/config/mriya.keymap` | `mriya46-mx/config/mriya.json` |
+| [Mriya46 Choc](http://mriya46-choc.localhost:8765/) | `mriya46-choc/config/mriya.keymap` | `mriya46-choc/config/mriya.json` |
+| [RevXLP42 Choc](http://revxlp42-choc.localhost:8765/) | `revxlp42-choc/config/revxlp.keymap` | `revxlp42-choc/config/revxlp.json` |
+
+1. Choose **File System → Import Keymaps** and pick the keymap in the table.
+2. Click **Identify keyboard → Custom...**. Under **Custom metadata**,
+   select **File** and load the matching JSON. Click **Confirm → Continue**.
+3. Select the imported keymap in the toolbar. On later visits, select
+   the saved entry and grant file access again if the browser asks.
+4. Edit a binding, click **Apply**, then **Save changes**. The browser
+   writes directly to the selected file. Review the diff before building.
+   The editor can also reformat whitespace.
+
+```sh
+git -C mriya46-mx diff -- config/mriya.keymap
+make mriya46-mx
+make editor.down
+```
+
+Docker Compose serves the [published Keymap Editor](https://github.com/nickcoutsos/keymap-editor/tree/pages)
+on loopback. The short-lived `editor-cache` service runs as root to write
+the Docker volume. It downloads the pinned archive on first use and
+verifies its SHA256 before extraction. It exits before nginx starts.
+Nginx runs as the `nginx` user with read-only access to the cache. Both
+services drop all Linux capabilities and have read-only root filesystems.
+Neither service mounts the keyboard directories.
+
+File System mode needs no GitHub account and makes no commits. The local
+site blocks external API calls. The author is [retiring the hosted GitHub integration](https://github.com/nickcoutsos/keymap-editor/wiki/Discontinuing-GitHub-Integration).
+
+Use `make editor EDITOR_PORT=8766` if the default port is busy. Changing
+the port creates a new browser origin, so import the files again there.
+
 ### Layers
 
 These diagrams show the 42 shared positions at the submodule revisions
@@ -246,7 +288,7 @@ branches.
 - Each submodule's HEAD must match the configured branch and its current
   tip on `origin`. The check needs network access. If the branch is ahead,
   review and publish those commits yourself first. If it is behind, update
-  the clean branch as shown in the keymap-editor example below.
+  the clean branch as shown in the remote build example below.
 
 The target verifies each newly pushed commit on `origin` before recording
 the pointers. Pushes to separate repositories are independent. If one fails,
@@ -265,14 +307,18 @@ calling Make. Each submodule also has its own workflow based on ZMK's
 `.github/workflows/ci.yml` runs the following checks on pull requests and
 pushes to `main`.
 
+- `docker compose config --quiet` validates the local editor configuration.
 - `uv run --with pyyaml make test` checks revision overrides, rejected
   manifests and target ordering under `make -j` without building firmware.
   With submodules initialized, it compares each keyboard and the full
   Make build against the checked-out `build.yaml` files, including artifact
   names, boards, shields, snippets and CMake arguments for the pinned
   revision. It checks which module or board root Make passes to west for
-  both the pinned revision and `main`. It also checks the CI image tag
-  and exercises both push targets with a Git stub.
+  both the pinned revision and `main`. For both halves of each Mriya, it
+  looks for the pinned revision's defconfig and the board name in HWMv2
+  metadata for `main`. Local shield overlays must sit next to `Kconfig.shield`.
+  The tests also check the CI image tag and exercise both push targets
+  with a Git stub.
   With PyYAML installed, `make test` works directly.
 - `make lint` runs `make lint.shellcheck` on `scripts/*.sh` and
   `make lint.pre-commit` for YAML, actionlint, Gitleaks and Renovate checks.
@@ -280,9 +326,18 @@ pushes to `main`.
   ShellCheck archive before extracting it.
 
 On weekends, Renovate updates workflow actions, pre-commit and its hooks,
-and the ShellCheck version together with its checksum. It also opens one PR
-per keyboard to move the submodule to the head of its branch. The build
-workflow tests each PR.
+the editor's nginx image and the ShellCheck version together with its
+checksum. It also opens one PR per keyboard to move the submodule to the
+head of its branch. The build workflow tests each PR.
+
+To update Keymap Editor itself, review the upstream `pages` commit and
+update `revision` and the archive's `sha256` together in `scripts/editor.sh`.
+Run `make editor.down` followed by `make editor` to load the new version.
+After switching to the verified site, the installer removes old revisions
+and abandoned downloads. A failed download or checksum check leaves the
+previous cache intact and stops startup. Check `docker compose logs editor-cache`
+before teardown. To reuse the previous version, restore its revision and
+checksum and run `make editor` again.
 
 ## Notes
 
@@ -303,17 +358,20 @@ includes it). Only the board definition itself exists twice (legacy + HWMv2),
 because the Zephyr 3.5 and 4.x board formats are incompatible — when changing
 pins, edit both.
 
-**What does keymap-editor build?**
-[keymap-editor](https://nickcoutsos.github.io/keymap-editor/) does not build
-anything itself. It commits the edited `config/<kb>.keymap` to the submodule's
-branch on GitHub; that push triggers the submodule's own workflow
-(`build-user-config.yml@v0.3`), which builds every entry of that repo's
-`build.yaml` against the pinned stable ZMK. The key layout it shows comes from
-`config/<kb>.json`.
+**What does Keymap Editor build?**
+[Keymap Editor](https://nickcoutsos.github.io/keymap-editor/) edits keymaps.
+After a [local save](#local-keymap-editor), build directly from the working
+tree with `make mriya46-mx` or `make ZMK_REV=main PRISTINE=1 mriya46-mx`.
+The physical layout comes from `config/<kb>.json`.
 
-**Can I build a keymap-editor edit locally, including against main?**
-Yes. With a clean submodule, check out the latest commit on its configured
-branch. This changes the local submodule checkout for the build.
+Pushing the keymap to the submodule's branch on GitHub triggers its own
+workflow (`build-user-config.yml@v0.3`), which builds every entry in
+`build.yaml` against the pinned stable ZMK.
+
+**How do I build a remote edit locally, including against main?**
+Only use this procedure for changes already pushed to GitHub. With a
+clean submodule, check out the latest commit on its configured branch.
+This changes the local submodule checkout for the build.
 
 ```sh
 git submodule update --init --remote -- mriya46-mx
