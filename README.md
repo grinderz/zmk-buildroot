@@ -4,111 +4,185 @@ Umbrella repository for ZMK keyboard configs (git submodules).
 
 ## Keyboards
 
-| Keyboard | Switches | MCU / board | Firmware targets | Build | Flash (double-tap reset, then copy) |
-|---|---|---|---|---|---|
-| Mriya46 MX (`mriya46-mx`, split 46 keys) | MX | **nRF52840 (custom `mriya` board, Board-ID `nRF52840-Mriya`, Adafruit UF2 bootloader 0.6.3, SoftDevice S140 6.1.1 — verified)** | `mriya46_mx_left`, `mriya46_mx_right`, `mriya46_mx_left_studio`, `settings_reset` ×2 | `make mriya46-mx` — all; `make mriya46-mx-left`, `-right`, `-left-studio`, `-settings-reset-left/right` | `cp firmware/mriya46_mx_left.uf2 /run/media/$USER/Mriya/` — Adafruit nRF52 UF2 drive `Mriya`; repeat with `_right` for the right half (or `make flash-mriya46-mx-left/-right`) |
-| Mriya46 Choc (`mriya46-choc`, split 46 keys) | Choc | **nRF52840 (custom `mriya` board, Board-ID `nRF52840-Mriya`, Adafruit UF2 bootloader 0.6.3, SoftDevice S140 6.1.1 — verified)** | `mriya46_choc_left`, `mriya46_choc_right`, `mriya46_choc_left_studio`, `settings_reset` ×2 | `make mriya46-choc` — all; `make mriya46-choc-left`, `-right`, `-left-studio`, `-settings-reset-left/right` | `cp firmware/mriya46_choc_left.uf2 /run/media/$USER/Mriya/` — same `Mriya` drive (or `make flash-mriya46-choc-left/-right`) |
-| RevXLP42 Choc (`revxlp42-choc`, 42 keys, shield) | Choc | **XIAO BLE — nRF52840 (in use: Seeed XIAO nRF52840 Sense, `Seeed_XIAO_nRF52840_Sense`)** | `revxlp_xiao_ble`, `revxlp_xiao_ble_studio`, `settings_reset` | `make revxlp42-choc-xiao-ble`, `-xiao-ble-studio`, `-settings-reset` | `cp firmware/revxlp_xiao_ble.uf2 /run/media/$USER/XIAO-SENSE/` |
-| | | Seeeduino XIAO — SAMD21G18A (untested) | `revxlp_xiao`, `revxlp_xiao_studio` | `make revxlp42-choc-xiao`, `-xiao-studio` | `cp firmware/revxlp_xiao.uf2 /run/media/$USER/Arduino/` |
-| | | XIAO RP2040 (untested) | `revxlp_xiao_rp2040`, `revxlp_xiao_rp2040_studio` | `make revxlp42-choc-xiao-rp2040`, `-xiao-rp2040-studio` | `cp firmware/revxlp_xiao_rp2040.uf2 /run/media/$USER/RPI-RP2/` |
+| Keyboard | Controller | Hardware | Build target | Regular UF2 in `firmware/` |
+|---|---|---|---|---|
+| Mriya46 MX, 46 keys, split | nRF52840, custom `mriya` board | Identified 2026-08-16 | `make mriya46-mx` | `mriya46_mx_left.uf2` and `mriya46_mx_right.uf2` |
+| Mriya46 Choc, 46 keys, split | nRF52840, custom `mriya` board | Identified 2026-08-16 | `make mriya46-choc` | `mriya46_choc_left.uf2` and `mriya46_choc_right.uf2` |
+| RevXLP42 Choc, 42 keys | Seeed XIAO nRF52840 Sense (XIAO BLE) | In use | `make revxlp42-choc-xiao-ble` | `revxlp_xiao_ble.uf2` |
+| RevXLP42 Choc | Seeeduino XIAO, SAMD21G18A | Untested | `make revxlp42-choc-xiao` | `revxlp_xiao.uf2` |
+| RevXLP42 Choc | XIAO RP2040 | Untested | `make revxlp42-choc-xiao-rp2040` | `revxlp_xiao_rp2040.uf2` |
 
-`make revxlp42-choc` builds all RevXLP targets; `make all` builds everything.
-Submodule branches: `mriya46-mx` / `mriya46-choc` of mriya-zmk-config,
-`revxlp42-choc` of revxlp-zmk-config.
+Check `INFO_UF2.TXT` on the bootloader drive before choosing an image.
+The bootloader details below were recorded on 2026-08-16.
 
-All build logic lives in the root `Makefile`. Every keyboard is built in Docker
-(`zmkfirmware/zmk-build-arm:stable`) from a single shared west workspace in
-`./build` — zephyr and modules are downloaded once for all keyboards (blobless
-clones). Firmware lands in `./firmware/<artifact>.uf2`.
+- **Mriya46 MX and Choc** both report Board-ID `nRF52840-Mriya`, volume
+  `Mriya`, Adafruit UF2 Bootloader `0.6.3` and SoftDevice `S140 6.1.1`.
+  Check the switches and side separately. Both models and both halves
+  share the same volume label.
+- **RevXLP42 Choc** uses Board-ID `Seeed_XIAO_nRF52840_Sense`, volume
+  `XIAO-SENSE`, UF2 Bootloader `0.6.2-12-g459adc9-dirty` and SoftDevice
+  `S140 7.3.0`. Use the XIAO BLE target for this controller.
+  The tested unit has 2 MiB of external QSPI flash matching the Puya
+  P25Q16H (JEDEC ID `85 60 15`). See the
+  [RevXLP flash measurements](https://github.com/grinderz/revxlp-zmk-config/tree/revxlp42-choc#xiao-ble-external-flash)
+  before using this target on another board.
 
-Each submodule has the same layout: `config/` (west manifest, keymap,
-keymap-editor JSON, board/shield), `build.yaml`, and its own
-`.github/workflows/build.yml` based on ZMK's `build-user-config.yml`.
+The bootloader and SoftDevice versions do not identify the installed ZMK
+revision. All firmware variants built successfully. On 2026-12-24, we
+flashed Studio `v0.3.0` with the P25Q16H fix on the RevXLP XIAO BLE
+and verified the application bytes against the UF2. Linux detected a
+USB keyboard and one CDC ACM port both before and after the fix. After
+reset, Linux also detected Bluetooth HID. We have yet to test key presses,
+the Studio connection, QSPI access from ZMK and the other firmware
+variants on hardware.
 
-## Layers
+`make revxlp42-choc` builds all RevXLP variants and `make all` builds all
+keyboards.
 
-The keymap is identical on every keyboard (shared 42-key grid; the four extra
-Mriya keys — top-row corners and outer thumbs — are all empty). Legend: `.` =
-empty, `_` = transparent (falls through), `s` suffix = sticky modifier,
-`L1`-`L4` = momentary layer, `X/Y` = hold for modifier X (G=GUI, A=Alt,
-C=Ctrl), tap for Y.
+For Mriya46, append `-left`, `-right`, `-left-studio`, `-settings-reset-left` or
+`-settings-reset-right` to a keyboard target to build a single image. For
+RevXLP, append `-studio` to the controller target for Studio support.
+`make revxlp42-choc-settings-reset` targets the XIAO BLE only.
 
-The outer columns are transparent on Symbol, Extend and Number, so the base
-modifiers, Backspace and Tab keep working inside those layers regardless of
-press order (`Ctrl+arrow`, `Alt+hjkl`, `GUI+digit`, …). On Control they are
-empty on purpose.
+## Keymaps
 
-**Base** — default layer. Every modifier is reachable from both hands:
-Ctrl — left pinky, left thumb, right pinky; Alt — left pinky, right thumb;
-GUI — left pinky, right thumb. Tap CAPS toggles the xkb layout
-(`grp:caps_toggle`), `[` is `х` in the Russian layout, `` ` `` on the thumb
-is `ё` and the zellij lock/unlock key.
+| Submodule and branch | Keymap on the branch |
+|---|---|
+| `mriya46-mx` | [config/mriya.keymap](https://github.com/grinderz/mriya-zmk-config/blob/mriya46-mx/config/mriya.keymap) |
+| `mriya46-choc` | [config/mriya.keymap](https://github.com/grinderz/mriya-zmk-config/blob/mriya46-choc/config/mriya.keymap) |
+| `revxlp42-choc` | [config/revxlp.keymap](https://github.com/grinderz/revxlp-zmk-config/blob/revxlp42-choc/config/revxlp.keymap) |
+
+The links follow the branches. For the exact bindings in a local build,
+read the keymap in the checked-out submodule. Its `config/` directory
+also contains the west manifest and keymap-editor JSON. Board and shield
+definitions live under `boards/` at the submodule root. Mriya uses
+`hwmv2/boards/` on ZMK `main`. The RevXLP XIAO BLE flash overlay stays in
+`config/` so it also applies to the `settings_reset` build.
+`build.yaml` describes the targets built by the submodule's own workflow.
+
+### Layers
+
+These diagrams show the 42 shared positions at the submodule revisions
+recorded in the parent commit. To see the exact revisions, run
+`git ls-tree HEAD -- mriya46-mx mriya46-choc revxlp42-choc`.
+Mriya46 has four additional unused keys at the outer ends of the top row
+and the thumb row. Studio edits can override the compiled layout.
+
+- `..` falls through to the next active layer below. `--` does nothing.
+  A single dot and an underscore are literal punctuation.
+- `C/Spc` means hold Ctrl or tap Space. `A`, `C` and `G` before a slash
+  stand for Alt, Ctrl and GUI. A trailing `*` marks a sticky modifier.
+- Hold the right layer thumb key (L1) for Symbol or the left one (L2)
+  for Extend. Key names in the instructions refer to positions on Base.
+
+Most outer keys pass through on Symbol, Extend and Number. This keeps
+the base modifiers available for `Ctrl+arrow`, `Alt+H/J/K/L` and
+`GUI+digit`. The right edge of the home row on Symbol is an exception.
+Control disables the outer columns to prevent accidental input.
+
+#### Base
+
+Ctrl is available under either pinky and the left thumb. Alt is under
+the left pinky and right thumb, GUI under the left pinky and left thumb,
+and Shift under the right thumb. Symbol, Extend and Number offer sticky
+modifiers when a thumb is busy holding a layer key.
+
+Tap `C/Spc` for Space or hold it for Ctrl. The mod-taps use `tap-preferred`
+and a 200 ms tapping term. With `require-prior-idle-ms = 125`, a mod-tap
+pressed less than 125 ms after a non-modifier key immediately registers
+as a tap, even if held. This prevents accidental modifiers during fast typing.
 
 ```text
-A/ESC  Q     W     E     R     T       Y     U     I     O     P     BSPC
-C/CAPS A     S     D     F     G       H     J     K     L     '     [
-LGUI   Z     X     C     V     B       N     M     ,     .     ;     C/TAB
-                   L2    C/SPC G/ENT   A/`   RSHFT L1
+A/Esc  Q      W      E      R      T        Y      U      I      O      P      Bspc
+C/Caps A      S      D      F      G        H      J      K      L      '      [
+GUI    Z      X      C      V      B        N      M      ,      .      ;      C/Tab
+                     L2     C/Spc  G/Ent    A/`    Shift  L1
 ```
 
-**Symbol** — hold right outer thumb (L1). Bracket pairs mirror across the
-hands; `:` and `"` complete the base-layer `;` and `'`. The sticky modifiers
-on the right home row are for chords where the thumbs collide, e.g.
-`$mod+Shift+minus` = `LGUI` + L1 + tap `J` + `A`.
+#### Symbol (L1)
+
+Hold L1 for mirrored brackets. The right edge of the home row types a
+double quote on the key that sends `[` on Base. For Shift+minus, hold L1,
+tap the J position for sticky Shift and then tap the A position.
+For Sway's `$mod+Shift+minus` shortcut, hold left GUI with L1 and use
+the same J then A sequence. This moves the focused window to the scratchpad.
 
 ```text
-_     <     [     {     (     ~       ^     )     }     ]     >     _
-_     -     *     =     _     $       #     SFTs  CTLs  ALTs  GUIs  "
-_     +     |     @     /     %       :     \     &     ?     !     _
-                  L3    _     _       _     _     _
+..     <      [      {      (      ~        ^      )      }      ]      >      ..
+..     -      *      =      _      $        #      Shift* Ctrl*  Alt*   GUI*   "
+..     +      |      @      /      %        :      \      &      ?      !      ..
+                     L3     ..     ..       ..     ..     ..
 ```
 
-**Extend** — hold left outer thumb (L2). Vim-style arrows with HOME/PGDN/PGUP/END
-above them; the media and brightness keys match the sway `XF86*` bindings.
-ESC/TAB/BKSP duplicate the base keys but auto-repeat when held (the base ones
-are mod-taps).
+#### Extend (L2)
+
+Hold L2 for arrows on H J K L and navigation keys directly above them.
+The dedicated Esc, Tab and Backspace keys can repeat while held.
+The media and brightness keys match the companion Sway `XF86*` bindings.
 
 ```text
-_     MUTE  PLAY  VOL-  VOL+  BRI+    HOME  PGDN  PGUP  END   .     _
-_     GUIs  ALTs  CTLs  SFTs  BRI-    LEFT  DOWN  UP    RGHT  BKSP  _
-_     ESC   PREV  NEXT  TAB   REP     REP   .     .     .     DEL   _
-                  _     _     _       _     _     L3
+..     Mute   Play   Vol-   Vol+   Bri+     Home   PgDn   PgUp   End    --     ..
+..     GUI*   Alt*   Ctrl*  Shift* Bri-     Left   Down   Up     Right  Bspc   ..
+..     Esc    Prev   Next   Tab    Repeat   Repeat --     --     --     Del    ..
+                     ..     ..     ..       ..     ..     L3
 ```
 
-**Number** — L1 + left outer thumb, or L2 + right outer thumb (L3). Odd digits
-on the left, even on the right (sway pins odd workspaces to the left monitor);
-F-keys sit under their digits. `. , - :` on the right home row cover IPs,
-versions, dates and times without leaving the layer; Shift comes from the free
-right thumb.
+#### Number (L3)
+
+Hold L1 and L2 in either order. Odd digits are on the left and even
+digits on the right. This puts odd workspace numbers under the left hand,
+matching the companion Sway configuration on a two-monitor setup.
+F1 through F10 sit below their digits, with F10 under zero. The right
+thumb can still hold Shift. The right home row has `. , - :` for IP
+addresses, versions, dates and times.
 
 ```text
-_     7     5     3     1     9       8     0     2     4     6     _
-_     GUIs  ALTs  CTLs  SFTs  F11     F12   .     ,     -     :     _
-_     F7    F5    F3    F1    F9      F8    F10   F2    F4    F6    _
-                  _     _     L4      _     _     _
+..     7      5      3      1      9        8      0      2      4      6      ..
+..     GUI*   Alt*   Ctrl*  Shift* F11      F12    .      ,      -      :      ..
+..     F7     F5     F3     F1     F9       F8     F10    F2     F4     F6     ..
+                     ..     ..     L4       ..     ..     ..
 ```
 
-**Control** — Number + the G/ENT thumb (L4), i.e. both outer thumbs + left
-inner thumb. Deliberately awkward so it never fires by accident.
+#### Control (L4)
+
+While holding Number, also hold the `G/Ent` thumb key. The three-key
+chord makes accidental resets and bond clearing less likely. On Bluetooth builds,
+A S D F G select profiles 0–4. `Clear` clears the current Bluetooth bond.
+`Boot` enters the bootloader, `Reset` reboots the controller and `Studio`
+unlocks ZMK Studio on a Studio build. On regular builds the Studio keys do
+nothing. Wired-only builds also ignore the Bluetooth keys. These positions
+never fall through to Number.
 
 ```text
-.     CLR   .     .     .     BOOT    BOOT  .     .     .     CLR   .
-.     BT0   BT1   BT2   BT3   BT4     BT4   BT3   BT2   BT1   BT0   .
-.     STU   .     .     .     RST     RST   .     .     .     STU   .
-                  .     .     .       .     .     .
+--     Clear  --     --     --     Boot     Boot   --     --     --     Clear  --
+--     BT0    BT1    BT2    BT3    BT4      BT4    BT3    BT2    BT1    BT0    --
+--     Studio --     --     --     Reset    Reset  --     --     --     Studio --
+                     --     --     --       --     --     --
 ```
 
-Mod-taps use `tap-preferred`, 200 ms tapping term and
-`require-prior-idle-ms = 125` — a key pressed within 125 ms after another key
-is always a tap, so fast typing never produces a stray modifier. Holding
-`C/SPC` for more than 200 ms gives Ctrl, not a space.
+### Host shortcuts
 
-Host-side bindings that assume this keymap live in the dotfiles: sway
-`$mod+grave` (drop-down terminal), `$mod+comma`/`period`/`Tab` (workspace
-prev/next/back), zellij `Alt+=`/`Alt+;` (resize — `+`/`-` share a finger with
-Alt).
+The companion dotfiles use these bindings with the shared keymap.
+
+- In Sway, tapping Caps toggles the XKB layout (`grp:caps_toggle`). In the
+  Russian layout, `[` types `х` and the grave key on the right thumb types `ё`.
+  `$mod+grave` opens the drop-down terminal. `$mod+comma` and `$mod+period`
+  select the previous and next workspaces on the output. `$mod+Tab` switches
+  back to the last workspace.
+- In Zellij, the grave key toggles locked mode. `Alt+=` and `Alt+;` resize
+  the pane because `+` and `-` share a finger with Alt on this layout.
 
 ## Building
+
+Run `make help` to list the targets by keyboard and task. Running `make`
+without arguments builds all 17 images, just like `make all`.
+
+The root `Makefile` builds all keyboards in Docker
+(`zmkfirmware/zmk-build-arm:stable`). A shared west workspace in `./build`
+reuses Zephyr and module downloads across keyboards. Each target rewrites
+the manifest and runs `west update`, so Make runs targets one at a time
+even with `-j`. Wait for one Make invocation to finish before starting
+another in the same workspace.
 
 ```sh
 git submodule update --init
@@ -117,42 +191,114 @@ make mriya46-mx                   # one keyboard (all its targets)
 make mriya46-mx-left              # a single target
 make revxlp42-choc-xiao-ble-studio
 make ZMK_REV=main PRISTINE=1 all  # against ZMK main instead of the pinned tag
-make ZMK_REV=<sha> PRISTINE=1 revxlp42-choc
+make ZMK_REV="$revision" PRISTINE=1 revxlp42-choc  # set revision to a commit SHA first
 ```
 
 The docker daemon is started automatically if it is not running (via sudo).
-ZMK is pinned to the latest stable release in each submodule's
-`config/west.yml` (line marked `# zmk-revision`); `ZMK_REV` overrides it per
-build without touching the manifest. Use `PRISTINE=1` whenever `ZMK_REV`
-changes.
+Each submodule pins a ZMK revision in `config/west.yml` on the line marked
+`# zmk-revision`. `ZMK_REV` overrides that revision for a single build.
+Make checks the override syntax before starting Docker or writing to the
+workspace. A nonempty override requires exactly one `revision:` line with
+the `# zmk-revision` marker in the selected keyboard's manifest. A missing
+or duplicate marker stops the build and leaves the previous workspace
+manifest intact. With no override, the manifest is copied unchanged.
+The keyboard submodules stay on their checked-out revisions.
+Use `PRISTINE=1` whenever you switch revisions or after moving board files.
+
+Each keyboard registers its boards or shield in `zephyr/module.yml`.
+Make passes the keyboard directory through `ZMK_EXTRA_MODULES`, as the
+standalone ZMK workflow does. For Mriya on Zephyr 4.x, Make sets
+`BOARD_ROOT` to the separate `hwmv2` directory so only one definition of
+each half is visible. Keymaps and the west manifest stay in `config/`.
+
+Make selects the board layout from the spelling of `ZMK_REV`. An empty
+value or a revision starting with `v0.1`, `v0.2` or `v0.3` selects the legacy
+boards. All other values, including `main` and commit SHAs, select HWMv2.
+For an older release, use its tag (for example `v0.3.0`). A SHA pointing
+to that same release would select the wrong boards.
+
+On the SAMD21 XIAO, matrix row D4 uses PA08, which lacks a regular
+external interrupt. Both the stable and main board configurations enable
+`CONFIG_ZMK_KSCAN_MATRIX_POLLING` so scanning continues after the first read.
+
+## Publishing submodule changes
+
+`make push MSG="..."` checks out each submodule's branch from
+`.gitmodules` before checking for tracked changes. Even a clean submodule
+can move to a different commit if HEAD was detached. If the working tree
+and index are clean after checkout, the target skips the commit and push.
+Otherwise it commits the changes and pushes the branch, including any
+earlier local commits.
+
+Both targets check all three submodules for untracked files before
+switching branches and stop on inspection errors. Stage new files you
+intend to publish and ignore only local files. Otherwise `git add -u`
+would record a renamed file's deletion and miss its replacement.
+
+`make push-all MSG="..."` also commits and pushes the updated submodule
+pointers in the parent. It checks two more conditions before switching
+branches.
+
+- The parent must have no untracked files or staged changes outside the
+  selected submodule pointers. Commit parent changes such as new scripts
+  separately. Unstaged edits to tracked parent files stay in the working
+  tree. Check the parent branch for earlier commits before pushing.
+- Each submodule's HEAD must match the configured branch and its current
+  tip on `origin`. The check needs network access. If the branch is ahead,
+  review and publish those commits yourself first. If it is behind, update
+  the clean branch as shown in the keymap-editor example below.
+
+The target verifies each newly pushed commit on `origin` before recording
+the pointers. Pushes to separate repositories are independent. If one fails,
+earlier successful pushes remain on the remote.
 
 ## CI
 
 `.github/workflows/build.yml` builds all keyboards in the ZMK build container
-and uploads the firmware artifacts. `workflow_dispatch` accepts a `zmk_rev`
-input to build against ZMK main or any commit. Each submodule additionally has
-its own workflow based on ZMK's `build-user-config.yml`.
+on every push, pull request and manual run. It uploads the firmware artifacts.
+For manual runs, `workflow_dispatch` accepts a `zmk_rev` input to build against
+a tag, branch or commit. Leave it empty to use the pinned revision. CI accepts
+Git refs containing letters, digits and `._+/-` and checks the value before
+calling Make. Each submodule also has its own workflow based on ZMK's
+`build-user-config.yml`.
 
-`.github/workflows/ci.yml` runs `make lint` (pre-commit: yaml, actionlint,
-gitleaks, renovate config) on every push and pull request. Renovate bumps the
-actions weekly and moves each submodule to the head of its branch in a PR per
-keyboard; the build workflow on that PR is the test.
+`.github/workflows/ci.yml` runs the following checks on pull requests and
+pushes to `main`.
+
+- `uv run --with pyyaml make test` checks revision overrides, rejected
+  manifests and target ordering under `make -j` without building firmware.
+  With submodules initialized, it compares each keyboard and the full
+  Make build against the checked-out `build.yaml` files, including artifact
+  names, boards, shields, snippets and CMake arguments for the pinned
+  revision. It checks which module or board root Make passes to west for
+  both the pinned revision and `main`. It also checks the CI image tag
+  and exercises both push targets with a Git stub.
+  With PyYAML installed, `make test` works directly.
+- `make lint` runs `make lint.shellcheck` on `scripts/*.sh` and
+  `make lint.pre-commit` for YAML, actionlint, Gitleaks and Renovate checks.
+  Locally, install ShellCheck and uv. CI verifies the SHA256 checksum of the
+  ShellCheck archive before extracting it.
+
+On weekends, Renovate updates workflow actions, pre-commit and its hooks,
+and the ShellCheck version together with its checksum. It also opens one PR
+per keyboard to move the submodule to the head of its branch. The build
+workflow tests each PR.
 
 ## Notes
 
-- The `mriya` board exists in two formats: `config/boards/arm/mriya` (legacy,
+- The `mriya` board exists in two formats: `boards/arm/mriya` (legacy,
   for ZMK v0.x / Zephyr 3.5) and `hwmv2/boards/mriya` (for ZMK main /
   Zephyr 4.x). The Makefile picks the right one based on `ZMK_REV`.
 - ZMK Studio: flash a `*_studio` build and connect over USB; unlock with the
-  `&studio_unlock` key on the Control layer.
+  `&studio_unlock` binding in the selected keymap.
 
 ## FAQ
 
 **Where is the keymap declared? Is it shared between stable and main?**
 In one place per keyboard: `config/<kb>.keymap` in the submodule. It is used
-by every build — stable v0.3.0, ZMK main, local Makefile and CI — via
+by both pinned and override builds via
 `ZMK_CONFIG`, overriding the board/shield default. The physical layout is also
-single-sourced (`config/boards/arm/mriya/mriya-layouts.dtsi`; the HWMv2 board
+single-sourced (`boards/arm/mriya/mriya-layouts.dtsi`; the HWMv2 board
 includes it). Only the board definition itself exists twice (legacy + HWMv2),
 because the Zephyr 3.5 and 4.x board formats are incompatible — when changing
 pins, edit both.
@@ -166,25 +312,52 @@ branch on GitHub; that push triggers the submodule's own workflow
 `config/<kb>.json`.
 
 **Can I build a keymap-editor edit locally, including against main?**
-Yes. Pull the submodule first (editor commits live only on GitHub), then build:
+Yes. With a clean submodule, check out the latest commit on its configured
+branch. This changes the local submodule checkout for the build.
 
 ```sh
-git -C mriya46-mx pull
+git submodule update --init --remote -- mriya46-mx
 make mriya46-mx                              # pinned stable
 make ZMK_REV=main PRISTINE=1 mriya46-mx      # same keymap on ZMK main
 ```
 
+The default `--remote` checkout leaves HEAD detached and can leave the
+local branch behind. Before making edits for publication, switch to the
+configured branch and fast-forward it in a clean submodule.
+
+```sh
+git -C mriya46-mx switch mriya46-mx
+git -C mriya46-mx pull --ff-only origin mriya46-mx
+```
+
+For a build-only checkout, return to the commit recorded in the parent
+repository with `git submodule update -- mriya46-mx`.
+
 **What is the ZMK Studio workflow?**
 Flash a `*_studio` firmware (for splits — the central/left half; the other
 half stays on the regular build), connect over USB, open [zmk.studio](https://zmk.studio)
-(Chrome/WebSerial or the desktop app) and press the `&studio_unlock` key
-(Control layer). Edits apply instantly and are stored in the settings
-partition on the keyboard — they survive reboots and reflashes, but are
-**not** written back to `config/<kb>.keymap`, so the repo and the device
-diverge. Pick one source of truth (Studio or keymap-editor/git). To drop
-Studio edits use "Restore Stock Settings" in Studio or flash the
-`*_settings_reset` firmware (also clears BLE bonds). Studio edits bindings and
-layers; combos, macros and behavior parameters are keymap-file only.
+(Chrome/WebSerial or the desktop app) and use the `&studio_unlock` binding
+in the selected keymap. Edits apply instantly. For custom builds, include
+both `CONFIG_ZMK_STUDIO=y` and the `studio-rpc-usb-uart` snippet. It sets
+`ZMK_BEHAVIORS_KEEP_ALL` before Kconfig runs. Without that flag these
+keymaps disable the unlock keys.
+
+- On nRF52840, saved edits survive reboots and reflashing the same Studio
+  image. Regular images use the compiled keymap and ignore saved edits.
+  Reinstalling the matching Studio image should restore them if the settings
+  partition is intact. This switch has yet to be tested on hardware.
+- SAMD21 Studio builds on `v0.3.0` and `main` (`603bc3c7`) have no persistent
+  settings backend (`CONFIG_SETTINGS_NONE=y`). Edits are lost on reboot.
+- RP2040 Studio builds on `v0.3.0` and `main` (`603bc3c7`) enable NVS
+  (`CONFIG_SETTINGS_NVS=y`). Persistence across reboots has yet to be
+  tested on hardware.
+
+Studio does not write back to `config/<kb>.keymap`, so the repo and the
+device can diverge. Pick one source of truth (Studio or keymap-editor/git).
+To drop Studio edits, use "Restore Stock Settings" in Studio. Where available,
+flashing the matching `*_settings_reset` firmware also clears BLE bonds.
+Studio edits bindings and layers. Edit combos, macros and behavior parameters
+in the keymap file.
 
 **Is anything cached between builds?**
 Yes. The shared west workspace lives in `./build` (zephyr + modules,
@@ -198,16 +371,38 @@ revision — always pass `PRISTINE=1` when you switch.
 Everything lands in `./firmware/`. Naming: `<kb>_<half/board>[_studio].uf2`,
 e.g. `mriya46_mx_left_studio.uf2` or `revxlp_xiao_ble.uf2`.
 
-1. Double-tap reset (or press a `&bootloader` key) — the UF2 bootloader drive
-   mounts.
-2. Copy the uf2 onto the drive; the board reboots into the new firmware by
-   itself.
+1. Double-tap reset or use the `&bootloader` key on a supported controller.
+   Mount the UF2 drive if it does not mount automatically.
+2. Copy the matching UF2 file onto the mounted drive. The board reboots
+   automatically.
 3. For splits repeat for the other half (`*_right.uf2`; the `*_studio` build
    goes on the central/left half only).
 
-If the halves fail to pair afterwards or bindings act up, flash
-`*_settings_reset.uf2` on both halves, wait ~10 s, then flash the regular
-firmware again (this clears BLE bonds and stored settings).
+On Linux, check the mount point with `lsblk -o NAME,LABEL,MOUNTPOINTS`.
+Run only the command for the connected board and half. These examples
+assume the drive is mounted under `/run/media/$USER/`.
+
+| Connected board | Copy the regular image |
+|---|---|
+| Mriya46 MX left | `cp firmware/mriya46_mx_left.uf2 "/run/media/$USER/Mriya/"` |
+| Mriya46 MX right | `cp firmware/mriya46_mx_right.uf2 "/run/media/$USER/Mriya/"` |
+| Mriya46 Choc left | `cp firmware/mriya46_choc_left.uf2 "/run/media/$USER/Mriya/"` |
+| Mriya46 Choc right | `cp firmware/mriya46_choc_right.uf2 "/run/media/$USER/Mriya/"` |
+| RevXLP XIAO BLE Sense | `cp firmware/revxlp_xiao_ble.uf2 "/run/media/$USER/XIAO-SENSE/"` |
+| RevXLP SAMD21 (untested) | `cp firmware/revxlp_xiao.uf2 "/run/media/$USER/Arduino/"` |
+| RevXLP RP2040 (untested) | `cp firmware/revxlp_xiao_rp2040.uf2 "/run/media/$USER/RPI-RP2/"` |
+
+Linux copy helpers include `make flash-mriya46-mx-left`,
+`make flash-mriya46-choc-right` and `make flash-revxlp`. Build the image first.
+Each helper waits for a matching drive and uses `udisksctl` if needed.
+Connect one board in bootloader mode at a time. Both halves can have
+the same volume label. The RevXLP helper is for XIAO BLE only.
+
+On the tested XIAO Sense, the UF2 drive disconnected during `fsync` and
+Linux logged an I/O error. Both the diagnostic and Studio images then
+booted. If this happens, check the USB disconnect and reconnect sequence
+in `journalctl -k` and confirm that the expected application starts before
+retrying the copy.
 
 **In what order do I flash wireless split halves?**
 The central half of Mriya46 is the **left** one (`ZMK_SPLIT_ROLE_CENTRAL` on
@@ -220,14 +415,29 @@ matter — what matters is that **both halves run the same build**:
    cable or ZMK Studio. Never rely on the peripheral over USB — it only talks
    to the central over BLE.
 
-If the halves fail to pair: flash `*_settings_reset.uf2` on both, wait ~10 s,
-reflash the regular firmware and power both on at the same time next to each
-other.
+If the halves still fail to pair, a settings reset clears BLE bonds and
+stored keymap edits. Flash the matching `*_left_settings_reset.uf2` and
+`*_right_settings_reset.uf2` files to their respective halves. Wait about
+10 seconds, reflash both regular images and power the halves on together
+next to each other. Pair the central half with the host again.
 
 **How do I tell what is flashed from the host?**
-`dmesg` / `lsusb`: a ZMK keyboard enumerates as `1d50:615e` with the product
-name from `CONFIG_ZMK_KEYBOARD_NAME` (e.g. `Mriya46-MX`), full-speed USB on
-nRF52840. A `*_studio` build additionally exposes a CDC-ACM serial port
-(`/dev/ttyACM*`) — that is what zmk.studio connects to. A regular and an old
-build of the same keyboard look identical in `dmesg` (same name), so go by
-the presence of the ACM port or just reflash to be sure.
+Use `dmesg` or `lsusb` to check the USB ID `1d50:615e` and the product
+name from `CONFIG_ZMK_KEYBOARD_NAME` (e.g. `Mriya46-MX`). The nRF52840
+uses full-speed USB. Different builds can report the same ID and name.
+
+Studio uses a CDC ACM serial port (`/dev/ttyACM*` on Linux). The table
+shows the number of ports in the compiled application USB descriptors.
+
+| Keyboard | ZMK | Regular | Studio |
+|---|---|---:|---:|
+| Mriya46 MX and Choc, left half | `v0.3.0` and `main` (`603bc3c7`) | 0 | 1 |
+| RevXLP XIAO BLE | `v0.3.0` | 0 | 1 |
+| RevXLP XIAO BLE | `main` (`603bc3c7`) | 1 | 2 |
+| RevXLP SAMD21 and RP2040 | `v0.3.0` and `main` (`603bc3c7`) | 0 | 1 |
+
+On XIAO BLE with the tested `main` revision, Zephyr exposes its own console
+even in the regular build. An ACM port alone cannot identify Studio.
+Confirm the connection in [ZMK Studio](https://zmk.studio). If the selected
+port is the console, try the other one. Record the submodule commit,
+effective ZMK revision and UF2 when flashing to track the exact firmware.
