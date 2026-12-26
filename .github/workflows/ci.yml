@@ -28,6 +28,10 @@ jobs:
           persist-credentials: false
 
       - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          cache-dependency-glob: |
+            Makefile
+            .github/workflows/ci.yml
 
       - name: Check keyboard matrices, revision handling and build image
         run: uv run --with pyyaml make test
